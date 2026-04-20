@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NoweBudowy.pl — Nowe zlecenia budowlane każdego dnia</title>
+  <meta name="description" content="Codziennie nowe pozwolenia budowlane z telefonem i emailem inwestora. Dla elektryków, hydraulików, dekarzy i firm budowlanych. Pierwsze 14 dni za darmo." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f6fb;
+      --bg2:      #eef1f8;
+      --white:    #ffffff;
+      --border:   #dde3ef;
+      --border2:  #c4cde0;
+      --text:     #0d1526;
+      --text2:    #2e3f5c;
+      --text3:    #6272a0;
+      --accent:   #2563eb;
+      --accent-l: #eef3ff;
+      --accent-d: #1a4fd6;
+      --green:    #15803d;
+      --green-l:  #f0fdf4;
+      --green-b:  #bbf7d0;
+      --yellow:   #d97706;
+      --radius:   10px;
+      --radius-l: 18px;
+      --shadow-s: 0 1px 4px rgba(13,21,38,0.06), 0 1px 2px rgba(13,21,38,0.04);
+      --shadow-m: 0 4px 20px rgba(13,21,38,0.08), 0 1px 4px rgba(13,21,38,0.04);
+      --shadow-l: 0 12px 40px rgba(13,21,38,0.12), 0 2px 8px rgba(13,21,38,0.06);
+    }
+
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border-bottom: 1px solid rgba(221,227,239,0.8);
+      box-shadow: 0 1px 0 rgba(13,21,38,0.04);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+    .nav-logo {
+      font-size: 1.2rem; font-weight: 800; color: var(--text);
+      text-decoration: none; letter-spacing: -0.03em;
+    }
+    .nav-logo span { color: var(--accent); }
+    .nav-right { display: flex; align-items: center; gap: 24px; }
+    .nav-link { color: var(--text3); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: color 0.15s; }
+    .nav-link:hover { color: var(--text); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; font-weight: 700; border: none; cursor: pointer; text-decoration: none; transition: all 0.18s cubic-bezier(.4,0,.2,1); border-radius: var(--radius); }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1a4fd6 100%);
+      color: #fff; padding: 10px 22px; font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(37,99,235,0.35), 0 1px 2px rgba(37,99,235,0.2);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1d58e0 0%, #1542c4 100%);
+      box-shadow: 0 6px 20px rgba(37,99,235,0.45), 0 2px 4px rgba(37,99,235,0.2);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-lg { padding: 15px 30px; font-size: 1rem; }
+    .btn-xl { padding: 16px 32px; font-size: 1rem; border-radius: var(--radius); white-space: nowrap; }
+    @media(max-width:600px){ .nav-link { display:none; } }
+
+    /* ── HERO ── */
+    #hero {
+      padding: 56px 0 40px;
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      position: relative; overflow: hidden;
+      text-align: center;
+    }
+    #hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 65% 80% at 95% -10%, rgba(37,99,235,0.07) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 50% at 5% 110%, rgba(37,99,235,0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    /* subtle dot grid */
+    #hero::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(37,99,235,0.08) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none; opacity: 0.5;
+      mask-image: radial-gradient(ellipse 80% 60% at 90% 20%, black 0%, transparent 70%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 90% 20%, black 0%, transparent 70%);
+    }
+
+    .hero-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--green-l); border: 1px solid var(--green-b);
+      color: var(--green); font-size: 0.8rem; font-weight: 700;
+      padding: 5px 14px; border-radius: 100px; margin-bottom: 28px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; background: #22c55e; border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(34,197,94,0.25);
+      animation: blink 1.6s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1;box-shadow:0 0 0 2px rgba(34,197,94,0.25)} 50%{opacity:0.5;box-shadow:0 0 0 4px rgba(34,197,94,0.1)} }
+
+    h1 {
+      font-size: clamp(2.1rem, 5.2vw, 3.6rem);
+      font-weight: 900; line-height: 1.08;
+      letter-spacing: -0.035em; color: var(--text);
+      max-width: 820px; margin: 0 auto 22px;
+    }
+    h1 .hl {
+      color: var(--accent);
+      background: linear-gradient(135deg, #2563eb, #60a5fa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      font-size: clamp(1rem, 2vw, 1.15rem); color: var(--text2);
+      max-width: 600px; margin: 0 auto 40px; line-height: 1.75;
+    }
+    .hero-sub strong { color: var(--text); }
+
+    .hero-form-wrap {
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: var(--radius-l); padding: 20px;
+      max-width: 520px; margin: 0 auto 18px;
+      box-shadow: var(--shadow-m);
+    }
+    .hero-form { display: flex; flex-direction: column; gap: 10px; }
+    .hero-form input, .hero-form select {
+      width: 100%;
+      background: var(--white); border: 1.5px solid var(--border2);
+      border-radius: var(--radius); color: var(--text);
+      font-family: inherit; font-size: 0.95rem; padding: 13px 16px;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+      -webkit-appearance: none; appearance: none;
+      box-shadow: var(--shadow-s);
+    }
+    .hero-form input::placeholder { color: var(--text3); }
+    .hero-form input:focus, .hero-form select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.14);
+    }
+    .select-wrap { position: relative; width: 100%; }
+    .select-wrap::after {
+      content: '▾'; position: absolute; right: 14px; top: 50%;
+      transform: translateY(-50%); color: var(--text3); pointer-events: none;
+      font-size: 0.85rem;
+    }
+    .select-wrap select { width: 100%; cursor: pointer; background: var(--white); }
+    .hero-form .btn-xl { width: 100%; justify-content: center; }
+    .hero-assurance {
+      display: flex; align-items: center; justify-content: center; gap: 22px;
+      font-size: 0.8rem; color: var(--text3); flex-wrap: wrap;
+    }
+    .assurance-item { display: flex; align-items: center; gap: 5px; }
+    .assurance-item svg { color: var(--green); flex-shrink: 0; }
+
+    /* ── HERO STATS ── */
+    .hero-stats {
+      display: flex; gap: 0;
+      margin: 28px auto 0; max-width: 520px;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: var(--radius-l); overflow: hidden;
+    }
+    .hero-stat {
+      flex: 1; padding: 14px 18px; text-align: center;
+      border-right: 1px solid var(--border);
+    }
+    .hero-stat:last-child { border-right: none; }
+    .hero-stat-num { font-size: 1.25rem; font-weight: 900; color: var(--accent); letter-spacing: -0.02em; line-height: 1.1; }
+    .hero-stat-lbl { font-size: 0.68rem; color: var(--text3); margin-top: 3px; line-height: 1.3; }
+    @media(max-width:500px){ .hero-stats { display: grid; grid-template-columns: 1fr 1fr; } .hero-stat:nth-child(2) { border-right: none; } .hero-stat:nth-child(3), .hero-stat:nth-child(4) { border-top: 1px solid var(--border); } }
+
+    /* ── MAP + TABLE SECTION ── */
+    .map-preview {
+      padding: 48px 0 88px; background: var(--white);
+    }
+    .map-preview .map-wrap { margin-top: 0; border-radius: var(--radius-l); }
+    .map-legend { text-align: center; font-size: 0.8rem; color: var(--text3); margin-top: 10px; margin-bottom: 48px; }
+
+    /* ── SECTIONS ── */
+    .section { padding: 88px 0; }
+    .section-alt { background: var(--white); }
+    .sec-label {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 12px;
+    }
+    .sec-label::before {
+      content: ''; display: block; width: 18px; height: 2px;
+      background: var(--accent); border-radius: 2px;
+    }
+    .sec-title { font-size: clamp(1.65rem, 3.2vw, 2.3rem); font-weight: 800; line-height: 1.18; letter-spacing: -0.025em; color: var(--text); margin-bottom: 14px; }
+    .sec-sub { font-size: 1.02rem; color: var(--text2); max-width: 560px; line-height: 1.75; }
+    .sec-head { margin-bottom: 52px; }
+    .sec-head.center { text-align: center; }
+    .sec-head.center .sec-sub { margin: 0 auto; }
+    .sec-head.center .sec-label { justify-content: center; }
+    .sec-head.center .sec-label::before { display: none; }
+    .sec-head.center .sec-label::after { content: ''; display: block; width: 18px; height: 2px; background: var(--accent); border-radius: 2px; }
+
+    /* ── DATA TABLE ── */
+    .table-outer {
+      border: 1.5px solid var(--border); border-radius: var(--radius-l);
+      overflow: hidden; position: relative; box-shadow: var(--shadow-m);
+    }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 680px; }
+    thead { background: linear-gradient(180deg, #f8faff 0%, var(--bg2) 100%); }
+    thead th {
+      padding: 13px 18px; text-align: left;
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text3);
+      border-bottom: 1.5px solid var(--border); white-space: nowrap;
+    }
+    tbody tr { background: var(--white); border-bottom: 1px solid var(--border); transition: background 0.12s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f5f7ff; }
+    tbody td { padding: 14px 18px; color: var(--text); white-space: nowrap; font-size: 0.9rem; }
+    .tag { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em; }
+    .tag-pub  { background: #fef9ee; color: #854d0e; border: 1px solid #fde68a; }
+    .tag-priv { background: #f0fdf4; color: #14532d; border: 1px solid #bbf7d0; }
+    .tag-sp   { background: #f5f3ff; color: #4c1d95; border: 1px solid #ddd6fe; }
+    .blur-cell { filter: blur(5px); user-select: none; pointer-events: none; color: var(--text3); }
+    .dot-green { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 0.8rem; font-weight: 600; }
+    .dot-green::before { content:''; width:7px; height:7px; background:#22c55e; border-radius:50%; box-shadow: 0 0 0 2px rgba(34,197,94,0.2); }
+    .table-fade {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 140px;
+      background: linear-gradient(to top, var(--white) 10%, transparent 100%);
+      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22px;
+    }
+    .unlock-pill {
+      background: var(--white); border: 1.5px solid var(--border2);
+      border-radius: 100px; padding: 11px 26px;
+      display: flex; align-items: center; gap: 10px;
+      font-size: 0.86rem; color: var(--text2); box-shadow: var(--shadow-m);
+      font-weight: 500;
+    }
+    .unlock-pill a { color: var(--accent); font-weight: 700; text-decoration: none; }
+    .unlock-pill a:hover { text-decoration: underline; }
+
+    /* ── MAP ── */
+    .map-wrap {
+      border-radius: var(--radius-l); overflow: hidden;
+      border: 1.5px solid var(--border); box-shadow: var(--shadow-m);
+      margin-top: 36px;
+    }
+    #map { height: 390px; width: 100%; }
+
+    /* ── HOW IT WORKS ── */
+    #jak-dziala { background: linear-gradient(180deg, var(--bg) 0%, var(--white) 100%); }
+    .steps { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+    @media(max-width:700px){ .steps { grid-template-columns:1fr; } }
+    .step-card {
+      background: var(--white); border: 1.5px solid var(--border);
+      border-radius: var(--radius-l); padding: 36px 28px;
+      box-shadow: var(--shadow-s);
+      position: relative; overflow: hidden;
+      transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+    }
+    .step-card:hover { box-shadow: var(--shadow-m); transform: translateY(-3px); border-color: rgba(37,99,235,0.3); }
+    .step-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent) 0%, #60a5fa 100%);
+    }
+    .step-num {
+      width: 52px; height: 52px; border-radius: 14px;
+      background: var(--accent-l); color: var(--accent);
+      font-weight: 900; font-size: 1.2rem;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 8px rgba(37,99,235,0.15);
+    }
+    .step-title { font-size: 1.02rem; font-weight: 700; margin-bottom: 10px; color: var(--text); line-height: 1.4; }
+    .step-desc { font-size: 0.875rem; color: var(--text2); line-height: 1.7; }
+
+    /* ── TESTIMONIALS ── */
+    .testi-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+    @media(max-width:800px){ .testi-grid { grid-template-columns:1fr; } }
+    .testi-card {
+      background: var(--white); border: 1.5px solid var(--border);
+      border-radius: var(--radius-l); padding: 30px;
+      box-shadow: var(--shadow-s);
+      position: relative; display: flex; flex-direction: column;
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .testi-card:hover { box-shadow: var(--shadow-m); transform: translateY(-2px); }
+    .testi-card::before {
+      content: '\201C';
+      position: absolute; top: 16px; right: 24px;
+      font-size: 4.5rem; line-height: 1; color: var(--accent-l);
+      font-family: Georgia, serif; font-weight: 900;
+      pointer-events: none;
+    }
+    .stars { font-size: 0.9rem; margin-bottom: 16px; letter-spacing: 1px; }
+    .testi-quote { font-size: 0.93rem; color: var(--text2); line-height: 1.75; margin-bottom: 18px; flex: 1; }
+    .testi-result {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--green-l); border: 1px solid var(--green-b);
+      border-radius: 8px; padding: 8px 14px; margin-bottom: 22px;
+      font-size: 0.82rem; color: var(--green); font-weight: 700;
+    }
+    .testi-person { display: flex; align-items: center; gap: 13px; border-top: 1px solid var(--border); padding-top: 18px; }
+    .testi-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-l) 0%, #dbeafe 100%);
+      color: var(--accent); font-weight: 800; font-size: 0.9rem;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; border: 1.5px solid rgba(37,99,235,0.15);
+    }
+    .testi-name { font-size: 0.9rem; font-weight: 700; color: var(--text); }
+    .testi-role { font-size: 0.77rem; color: var(--text3); margin-top: 1px; }
+
+    /* ── FOR WHOM ── */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 10px; }
+    .tile {
+      background: var(--white); border: 1.5px solid var(--border);
+      border-radius: var(--radius); padding: 14px 18px;
+      font-size: 0.875rem; font-weight: 600; color: var(--text2);
+      transition: all 0.15s; cursor: default;
+      box-shadow: var(--shadow-s);
+    }
+    .tile:hover {
+      border-color: var(--accent); color: var(--accent);
+      background: var(--accent-l);
+      box-shadow: 0 4px 12px rgba(37,99,235,0.12);
+      transform: translateY(-1px);
+    }
+
+    /* ── PRICING ── */
+    #cennik { background: var(--white); }
+    .pricing-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 20px; max-width: 800px; margin: 0 auto; }
+    @media(max-width:600px){ .pricing-grid { grid-template-columns:1fr; } }
+    .price-card {
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: var(--radius-l); padding: 36px 32px;
+      display: flex; flex-direction: column;
+      box-shadow: var(--shadow-s);
+      transition: box-shadow 0.2s;
+    }
+    .price-card:hover { box-shadow: var(--shadow-m); }
+    .price-card.featured {
+      background: var(--white);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(37,99,235,0.08), var(--shadow-m);
+      position: relative; overflow: hidden;
+    }
+    .price-card.featured::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--accent) 0%, #60a5fa 100%);
+    }
+    .price-badge {
+      display: inline-block; background: var(--accent); color: #fff;
+      font-size: 0.68rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; padding: 4px 12px; border-radius: 100px;
+      margin-bottom: 18px; align-self: flex-start;
+    }
+    .plan-name { font-size: 0.95rem; font-weight: 700; color: var(--text3); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .plan-price { font-size: 2.8rem; font-weight: 900; letter-spacing: -0.04em; color: var(--text); line-height: 1; margin-bottom: 4px; }
+    .plan-price span { font-size: 1rem; font-weight: 500; color: var(--text3); letter-spacing: 0; }
+    .plan-period { font-size: 0.8rem; color: var(--text3); margin-bottom: 28px; }
+    .plan-features { list-style: none; margin-bottom: 32px; flex: 1; }
+    .plan-features li {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+      font-size: 0.875rem; color: var(--text2);
+    }
+    .plan-features li:last-child { border-bottom: none; }
+    .plan-features li .ci { color: var(--green); flex-shrink: 0; margin-top: 2px; font-size: 0.8rem; }
+    .plan-features li .xi { color: var(--border2); flex-shrink: 0; margin-top: 2px; font-size: 0.8rem; }
+    .plan-features li.muted { opacity: 0.4; }
+    .roi-box {
+      text-align: center; padding: 26px 32px;
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+      border: 1.5px solid var(--green-b);
+      border-radius: var(--radius-l); max-width: 640px; margin: 36px auto 0;
+      box-shadow: 0 2px 12px rgba(21,128,61,0.08);
+    }
+    .roi-box strong { font-size: 1.08rem; color: var(--text); display: block; margin-bottom: 8px; }
+    .roi-box p { font-size: 0.875rem; color: var(--text2); line-height: 1.65; }
+
+    /* ── BOTTOM CTA ── */
+    #cta-bottom {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #1d4ed8 100%);
+      padding: 88px 0; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    #cta-bottom::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none;
+    }
+    #cta-bottom h2 {
+      font-size: clamp(1.7rem, 3.5vw, 2.5rem); font-weight: 900;
+      color: #fff; margin-bottom: 12px; letter-spacing: -0.03em;
+      position: relative;
+    }
+    #cta-bottom > .container > p { font-size: 1.05rem; color: rgba(255,255,255,0.82); margin-bottom: 40px; position: relative; }
+    .cta-form {
+      display: flex; flex-direction: column; gap: 10px;
+      max-width: 420px; margin: 0 auto 20px;
+      position: relative;
+    }
+    .cta-form input, .cta-form select {
+      width: 100%;
+      background: rgba(255,255,255,0.12); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255,255,255,0.3);
+      border-radius: var(--radius); color: #fff; font-family: inherit;
+      font-size: 0.95rem; padding: 15px 18px; outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+    .cta-form input::placeholder { color: rgba(255,255,255,0.55); }
+    .cta-form input:focus, .cta-form select:focus {
+      border-color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.15);
+    }
+    .cta-form select option { color: var(--text); background: var(--white); }
+    .cta-form .select-wrap::after { color: rgba(255,255,255,0.6); }
+    .btn-white {
+      background: #fff; color: var(--accent);
+      padding: 15px 30px; font-size: 1rem; font-weight: 800;
+      border-radius: var(--radius); white-space: nowrap; border: none; cursor: pointer;
+      transition: all 0.18s; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      font-family: inherit;
+    }
+    .btn-white:hover { background: #f0f9ff; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    #cta-bottom .assurance {
+      font-size: 0.8rem; color: rgba(255,255,255,0.65);
+      display: flex; justify-content: center; gap: 24px; flex-wrap: wrap;
+      position: relative;
+    }
+
+    /* ── TRUST BAR ── */
+    .trust-bar {
+      background: var(--bg2);
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 20px 0;
+    }
+    .trust-inner { display: flex; justify-content: center; gap: 0; flex-wrap: wrap; }
+    .trust-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; color: var(--text3); font-weight: 500;
+      padding: 6px 28px; border-right: 1px solid var(--border);
+    }
+    .trust-item:last-child { border-right: none; }
+    @media(max-width:600px){ .trust-item { border-right: none; padding: 6px 14px; } }
+
+    /* ── FOOTER ── */
+    footer { padding: 44px 0 28px; background: var(--text); }
+    .foot-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .foot-logo { font-size: 1.1rem; font-weight: 800; color: #fff; letter-spacing: -0.03em; }
+    .foot-logo span { color: #60a5fa; }
+    .foot-links { display: flex; gap: 24px; list-style: none; }
+    .foot-links a { color: #94a3b8; text-decoration: none; font-size: 0.83rem; transition: color 0.15s; }
+    .foot-links a:hover { color: #fff; }
+    .foot-copy { font-size: 0.78rem; color: #475569; text-align: center; width: 100%; margin-top: 24px; padding-top: 24px; border-top: 1px solid #1e293b; }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <div class="container">
+      <div class="nav-inner">
+        <a href="#" class="nav-logo">Nowe<span>Budowy</span>.pl</a>
+        <div class="nav-right">
+          <a href="#jak-dziala" class="nav-link">Jak działa</a>
+          <a href="#cennik" class="nav-link">Cennik</a>
+          <a href="#hero-form" class="btn btn-primary">Zacznij za darmo</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section id="hero">
+    <div class="container">
+      <div class="hero-label">
+        <span class="live-dot"></span>
+        LIVE · dziś dodano <strong id="today-count">423</strong> nowych pozwoleń
+      </div>
+
+      <h1>
+        Zadzwoń do inwestora<br />
+        <span class="hl">zanim zrobi to konkurencja</span>
+      </h1>
+
+      <p class="hero-sub">
+        Codziennie nowe pozwolenia budowlane z całej Polski — z <strong>telefonem i emailem inwestora</strong>.
+        Dla elektryków, hydraulików, dekarzy, firm wykończeniowych i każdego kto zarabia na budowach.
+      </p>
+
+      <div class="hero-form-wrap">
+      <form id="hero-form" class="hero-form" action="https://formspree.io/f/xpwzgqko" method="POST">
+        <input type="email" name="email" placeholder="Twój adres email" required autocomplete="email" />
+        <div class="select-wrap">
+          <select name="wojewodztwo" required>
+            <option value="" disabled selected>Twoje województwo</option>
+            <option>dolnośląskie</option>
+            <option>kujawsko-pomorskie</option>
+            <option>lubelskie</option>
+            <option>lubuskie</option>
+            <option>łódzkie</option>
+            <option>małopolskie</option>
+            <option>mazowieckie</option>
+            <option>opolskie</option>
+            <option>podkarpackie</option>
+            <option>podlaskie</option>
+            <option>pomorskie</option>
+            <option>śląskie</option>
+            <option>świętokrzyskie</option>
+            <option>warmińsko-mazurskie</option>
+            <option>wielkopolskie</option>
+            <option>zachodniopomorskie</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-xl">
+          Pokaż mi nowe budowy →
+        </button>
+      </form>
+      </div>
+
+      <div class="hero-assurance">
+        <span class="assurance-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          14 dni za darmo
+        </span>
+        <span class="assurance-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Bez karty kredytowej
+        </span>
+        <span class="assurance-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Anuluj kiedy chcesz
+        </span>
+      </div>
+
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-num">423</div>
+          <div class="hero-stat-lbl">nowych pozwoleń dziś</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">8 841</div>
+          <div class="hero-stat-lbl">w tym miesiącu</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">16</div>
+          <div class="hero-stat-lbl">województw</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">&lt; 24h</div>
+          <div class="hero-stat-lbl">od wydania do bazy</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAP PREVIEW — widoczna od razu po hero -->
+  <div class="map-preview">
+    <div class="container">
+      <div class="map-wrap">
+        <div id="map"></div>
+      </div>
+      <p class="map-legend">🟢 dziś &nbsp; 🔵 wczoraj &nbsp; ⚫ 2 dni temu &nbsp;·&nbsp; Każda kropka = nowe pozwolenie na budowę</p>
+
+      <div class="sec-head">
+        <div class="sec-label">Przykładowe dane</div>
+        <h2 class="sec-title">Tak wygląda jeden dzień w Twoim województwie</h2>
+        <p class="sec-sub">Każdy wiersz to inwestor który właśnie dostał pozwolenie. Telefon i email gotowy do dzwonienia — bez szukania.</p>
+      </div>
+
+      <div class="table-outer">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Inwestor</th>
+                <th>Typ</th>
+                <th>Kategoria</th>
+                <th>Miasto</th>
+                <th>Telefon</th>
+                <th>Email</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>18.04.2026</td>
+                <td class="blur-cell">Marek Nowak Budownictwo</td>
+                <td><span class="tag tag-priv">Prywatna</span></td>
+                <td>Mieszkalna</td>
+                <td>Warszawa</td>
+                <td class="blur-cell">+48 601 *** ***</td>
+                <td class="blur-cell">m.nowak@*****.pl</td>
+                <td><span class="dot-green">Nowe</span></td>
+              </tr>
+              <tr>
+                <td>18.04.2026</td>
+                <td class="blur-cell">Echo Investment S.A.</td>
+                <td><span class="tag tag-sp">Spółka</span></td>
+                <td>Komercyjna</td>
+                <td>Wrocław</td>
+                <td class="blur-cell">+48 71 *** ****</td>
+                <td class="blur-cell">inwest@*****.pl</td>
+                <td><span class="dot-green">Nowe</span></td>
+              </tr>
+              <tr>
+                <td>18.04.2026</td>
+                <td class="blur-cell">Gmina Miejska Kraków</td>
+                <td><span class="tag tag-pub">Publiczna</span></td>
+                <td>Infrastruktura</td>
+                <td>Kraków</td>
+                <td class="blur-cell">+48 12 *** ****</td>
+                <td class="blur-cell">przetargi@***.pl</td>
+                <td><span class="dot-green">Nowe</span></td>
+              </tr>
+              <tr>
+                <td>17.04.2026</td>
+                <td class="blur-cell">ABC Deweloper Sp. z o.o.</td>
+                <td><span class="tag tag-sp">Spółka</span></td>
+                <td>Mieszkalna</td>
+                <td>Poznań</td>
+                <td class="blur-cell">+48 61 *** ****</td>
+                <td class="blur-cell">biuro@*****.pl</td>
+                <td><span class="dot-green">Nowe</span></td>
+              </tr>
+              <tr>
+                <td>17.04.2026</td>
+                <td class="blur-cell">Jan Kowalski</td>
+                <td><span class="tag tag-priv">Prywatna</span></td>
+                <td>Mieszkalna</td>
+                <td>Katowice</td>
+                <td class="blur-cell">+48 504 *** ***</td>
+                <td class="blur-cell">j.kow***@gmail.com</td>
+                <td><span class="dot-green">Nowe</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-fade">
+          <div class="unlock-pill">
+            🔒 Odblokuj telefon i email — <a href="#hero-form">zacznij za darmo →</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <section class="section" id="jak-dziala">
+    <div class="container">
+      <div class="sec-head center">
+        <div class="sec-label">Jak to działa</div>
+        <h2 class="sec-title">Trzy kroki do pierwszego zlecenia</h2>
+        <p class="sec-sub">Zaczynasz działać w kilka minut. Żadnych integracji, żadnego onboardingu.</p>
+      </div>
+      <div class="steps">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <div class="step-title">Ustawiasz województwo i branżę</div>
+          <p class="step-desc">Wybierasz swój region i typ inwestycji które Cię interesują: mieszkalna, komercyjna, przemysłowa. Możesz filtrować po skali budowy.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <div class="step-title">Dostajesz telefon i email inwestora</div>
+          <p class="step-desc">Każdego ranka lista nowych pozwoleń trafia na Twój email. Imię, telefon, email — bez szukania w KRS, bez Google. Gotowe do dzwonienia.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <div class="step-title">Dzwonisz tygodnie przed konkuren­cją</div>
+          <p class="step-desc">Kontaktujesz się zanim inwestor zacznie szukać wykonawców. Kiedy budżety są otwarte i nikt jeszcze nie podpisał umów.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="section section-alt">
+    <div class="container">
+      <div class="sec-head center">
+        <div class="sec-label">Opinie</div>
+        <h2 class="sec-title">Co mówią firmy z branży</h2>
+      </div>
+      <div class="testi-grid">
+        <div class="testi-card">
+          <div class="stars">★★★★★</div>
+          <p class="testi-quote">"Dostałem kontakt do inwestora 3 tygodnie przed przetargiem. Zadzwoniłem jako pierwszy, wycenę zrobiłem na miejscu. Zlecenie moje."</p>
+          <div class="testi-result">✓ Zlecenie na instalacje elektryczne: 47 000 zł</div>
+          <div class="testi-person">
+            <div class="testi-avatar">MK</div>
+            <div>
+              <div class="testi-name">Marek K.</div>
+              <div class="testi-role">Firma elektryczna · Katowice · używa od 4 miesięcy</div>
+            </div>
+          </div>
+        </div>
+        <div class="testi-card">
+          <div class="stars">★★★★★</div>
+          <p class="testi-quote">"W pierwszym miesiącu zadzwoniłem do 38 inwestorów. 7 wycen, 3 podpisane umowy. Wcześniej polecenia od znajomych, teraz mam własne leady."</p>
+          <div class="testi-result">✓ 3 umowy w pierwszym miesiącu</div>
+          <div class="testi-person">
+            <div class="testi-avatar">AW</div>
+            <div>
+              <div class="testi-name">Andrzej W.</div>
+              <div class="testi-role">Firma wykończeniowa · Wrocław · używa od 6 miesięcy</div>
+            </div>
+          </div>
+        </div>
+        <div class="testi-card">
+          <div class="stars">★★★★★</div>
+          <p class="testi-quote">"Wiedziałem o budowie hali produkcyjnej miesiąc przed ogłoszeniem przetargu. Zaoferowałem instalacje CO, podpisaliśmy umowę w tydzień."</p>
+          <div class="testi-result">✓ Kontrakt na instalacje CO: 89 000 zł</div>
+          <div class="testi-person">
+            <div class="testi-avatar">PZ</div>
+            <div>
+              <div class="testi-name">Piotr Z.</div>
+              <div class="testi-role">Hydraulik i instalacje · Warszawa · używa od 8 miesięcy</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOR WHOM -->
+  <section class="section">
+    <div class="container">
+      <div class="sec-head center">
+        <div class="sec-label">Dla kogo</div>
+        <h2 class="sec-title">Dla każdej firmy która zarabia na budowach</h2>
+        <p class="sec-sub">Nie ważne co robisz — każde nowe pozwolenie to klient który jeszcze nie wie że Cię potrzebuje.</p>
+      </div>
+      <div class="tiles">
+        <div class="tile">⚡ Elektrycy i instalatorzy</div>
+        <div class="tile">🔧 Hydraulicy i instalacje CO</div>
+        <div class="tile">🔥 Pompy ciepła i fotowoltaika</div>
+        <div class="tile">🏠 Firmy wykończeniowe</div>
+        <div class="tile">🪟 Okna, drzwi i fasady</div>
+        <div class="tile">🏚️ Dekarze i pokrycia dachowe</div>
+        <div class="tile">🎨 Malarze i tynkarze</div>
+        <div class="tile">🧱 Dostawcy materiałów</div>
+        <div class="tile">🏗️ Wynajem maszyn i sprzętu</div>
+        <div class="tile">🛡️ Alarmy i monitoring</div>
+        <div class="tile">👷 Generalni wykonawcy</div>
+        <div class="tile">📐 Geodeci i architekci</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRUST -->
+  <div class="trust-bar">
+    <div class="container">
+      <div class="trust-inner">
+        <div class="trust-item">🏛️ Dane z oficjalnego rejestru GUNB</div>
+        <div class="trust-item">🔄 Aktualizacja każdego dnia roboczego</div>
+        <div class="trust-item">🔒 Zgodne z RODO</div>
+        <div class="trust-item">💳 Bez karty kredytowej na start</div>
+        <div class="trust-item">❌ Anuluj kiedy chcesz</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRICING -->
+  <section class="section section-alt" id="cennik">
+    <div class="container">
+      <div class="sec-head center">
+        <div class="sec-label">Cennik</div>
+        <h2 class="sec-title">Prosty cennik bez niespodzianek</h2>
+        <p class="sec-sub">14 dni za darmo w każdym planie. Bez karty kredytowej.</p>
+      </div>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <div class="plan-name">Basic</div>
+          <div class="plan-price">99 <span>zł</span></div>
+          <div class="plan-period">netto / miesiąc</div>
+          <ul class="plan-features">
+            <li><span class="ci">✓</span> Lista nowych pozwoleń co dzień</li>
+            <li><span class="ci">✓</span> Filtry: województwo i kategoria</li>
+            <li><span class="ci">✓</span> Eksport CSV</li>
+            <li><span class="ci">✓</span> Historia 3 miesiące</li>
+            <li class="muted"><span class="xi">✕</span> Telefon i email inwestora</li>
+            <li class="muted"><span class="xi">✕</span> Codzienne alerty email</li>
+          </ul>
+          <a href="#hero-form" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">Zacznij za darmo</a>
+        </div>
+        <div class="price-card featured">
+          <div class="price-badge">Najpopularniejszy</div>
+          <div class="plan-name">Pro</div>
+          <div class="plan-price">249 <span>zł</span></div>
+          <div class="plan-period">netto / miesiąc</div>
+          <ul class="plan-features">
+            <li><span class="ci">✓</span> Wszystko z Basic</li>
+            <li><span class="ci">✓</span> <strong>Telefon i email inwestora</strong></li>
+            <li><span class="ci">✓</span> Codzienne alerty email</li>
+            <li><span class="ci">✓</span> Filtr: typ inwestora (prywatna/spółka/publiczna)</li>
+            <li><span class="ci">✓</span> Historia 12 miesięcy</li>
+            <li><span class="ci">✓</span> Priorytetowe wsparcie</li>
+          </ul>
+          <a href="#hero-form" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">Zacznij za darmo</a>
+        </div>
+      </div>
+      <div class="roi-box">
+        <strong>Jedno zlecenie zwraca koszt całego roku subskrypcji</strong>
+        <p>Przeciętna umowa dla małej firmy budowlanej: 15 000–150 000 zł. Plan Pro: 249 zł/mc. Jeden telefon może pokryć rok kosztów.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM CTA -->
+  <section id="cta-bottom">
+    <div class="container">
+      <h2>Zacznij znajdować klientów już dziś</h2>
+      <p>Dołącz do firm które dzwonią jako pierwsze.</p>
+      <form class="cta-form" action="https://formspree.io/f/xpwzgqko" method="POST">
+        <input type="email" name="email" placeholder="Twój adres email" required />
+        <div class="select-wrap">
+          <select name="wojewodztwo" required>
+            <option value="" disabled selected>Województwo</option>
+            <option>dolnośląskie</option>
+            <option>kujawsko-pomorskie</option>
+            <option>lubelskie</option>
+            <option>lubuskie</option>
+            <option>łódzkie</option>
+            <option>małopolskie</option>
+            <option>mazowieckie</option>
+            <option>opolskie</option>
+            <option>podkarpackie</option>
+            <option>podlaskie</option>
+            <option>pomorskie</option>
+            <option>śląskie</option>
+            <option>świętokrzyskie</option>
+            <option>warmińsko-mazurskie</option>
+            <option>wielkopolskie</option>
+            <option>zachodniopomorskie</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-white">Pokaż mi nowe budowy →</button>
+      </form>
+      <div class="assurance">
+        <span>✓ 14 dni za darmo</span>
+        <span>✓ Bez karty kredytowej</span>
+        <span>✓ Anuluj kiedy chcesz</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="container">
+      <div class="foot-inner">
+        <div class="foot-logo">Nowe<span>Budowy</span>.pl</div>
+        <ul class="foot-links">
+          <li><a href="mailto:kontakt@nowebudowy.pl">kontakt@nowebudowy.pl</a></li>
+          <li><a href="#">Polityka prywatności</a></li>
+          <li><a href="#">Regulamin</a></li>
+        </ul>
+      </div>
+      <div class="foot-copy">
+        © 2026 NoweBudowy.pl · Wszelkie prawa zastrzeżone · Dane z publicznego rejestru GUNB
+      </div>
+    </div>
+  </footer>
+
+  <!-- MAP INIT -->
+  <script>
+    (function () {
+      var map = L.map('map', { center: [52.1, 19.4], zoom: 6, scrollWheelZoom: false });
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '© OpenStreetMap © CARTO', maxZoom: 19
+      }).addTo(map);
+      var c = { t: '#16a34a', y: '#2563eb', o: '#94a3b8' };
+      [
+        [52.23,21.01,'Warszawa','Budynek mieszkalny','dziś',c.t],
+        [50.06,19.94,'Kraków','Hala produkcyjna','dziś',c.t],
+        [54.35,18.65,'Gdańsk','Centrum logistyczne','dziś',c.t],
+        [53.13,23.16,'Białystok','Zakład produkcyjny','dziś',c.t],
+        [53.78,20.49,'Olsztyn','Hotel','dziś',c.t],
+        [50.87,20.63,'Kielce','Budynek mieszkalny','dziś',c.t],
+        [54.18,16.17,'Koszalin','Dom jednorodzinny','dziś',c.t],
+        [51.11,17.04,'Wrocław','Budynek usługowy','wczoraj',c.y],
+        [52.41,16.93,'Poznań','Dom z garażem','wczoraj',c.y],
+        [50.26,19.02,'Katowice','Magazyn','wczoraj',c.y],
+        [51.25,22.57,'Lublin','Centrum dystrybucyjne','wczoraj',c.y],
+        [50.67,17.93,'Opole','Hala magazynowa','wczoraj',c.y],
+        [50.36,18.92,'Gliwice','Magazyn z biurem','wczoraj',c.y],
+        [51.77,19.46,'Łódź','Osiedle — bud. A','2 dni temu',c.o],
+        [50.04,22.00,'Rzeszów','Park handlowy','2 dni temu',c.o],
+        [53.43,14.55,'Szczecin','Biurowiec klasy A','2 dni temu',c.o],
+        [53.01,18.59,'Bydgoszcz','Osiedle szeregowe','2 dni temu',c.o],
+        [49.83,19.05,'Bielsko-Biała','Fabryka','2 dni temu',c.o],
+        [51.92,15.51,'Zielona Góra','Centrum usługowe','2 dni temu',c.o],
+        [52.73,21.56,'Ostrołęka','Budynek wielorodzinny','2 dni temu',c.o],
+      ].forEach(function(p) {
+        L.circleMarker([p[0],p[1]], {
+          radius: 7, color: p[5], fillColor: p[5], fillOpacity: 0.85, weight: 2
+        }).addTo(map).bindPopup('<b>'+p[2]+'</b><br>'+p[3]+'<br><span style="color:#64748b;font-size:0.8em">'+p[4]+'</span>');
+      });
+    })();
+  </script>
+
+</body>
+</html>
